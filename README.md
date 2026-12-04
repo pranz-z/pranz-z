@@ -1,6 +1,6 @@
 # Hi, I'm Franz 👋
 
-**Full-stack & AI application developer** from Pampanga, Philippines. Computer Science graduate (Magna Cum Laude).
+**AI-native software engineer** from Pampanga, Philippines. Computer Science graduate (Magna Cum Laude).
 
 I build business systems people actually run their day on (booking, POS, inventory, admin dashboards) and the AI features around them: RAG assistants, local LLM tools, MCP servers and small fine-tuned models.
 
@@ -26,4 +26,4 @@ I build business systems people actually run their day on (booking, POS, invento
 
 ---
 
-Most of my client and demo work lives in private repos. The [portfolio](https://frami-devplace.vercel.app) has case studies and screenshots for each one. Open to full-stack and AI engineering roles.
+Most of my client and demo work lives in private repos. The [portfolio](https://frami-devplace.vercel.app) has case studies and screenshots for each one. Open to AI-native software engineering roles.
