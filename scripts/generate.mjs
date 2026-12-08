@@ -130,23 +130,45 @@ function activity(mode, days) {
   const q = (p) => nz[Math.floor(p * (nz.length - 1))] || 1
   const sStart = end - streak + 1
   const cs = streak ? pos(sStart).col : 99, ce = pos(end).col
-  const colDelay = (col) => (col < cs ? col * 40 : cs * 40 + (col - cs) * 240)
+  const SKY = 1.8, SEG = 0.6
+  // sky: every day fades in softly, sweeping left to right with a little scatter
+  const jitter = (k) => ((k * 7919) % 13) * 22
   let nodes = ''
   counts.forEach((n, k) => {
     const p = pos(k), lv = n === 0 ? 0 : n <= q(0.25) ? 1 : n <= q(0.5) ? 2 : n <= q(0.75) ? 3 : 4
-    nodes += `<circle class="n" style="animation-delay:${colDelay(p.col)}ms" cx="${p.x}" cy="${p.y}" r="${[1.5, 2.5, 3.5, 4.5, 5.5][lv]}" fill="${c.levels[lv]}"><title>${esc(fmt(days[k].date, { year: 'numeric' }))}: ${n} contribution${n === 1 ? '' : 's'}</title></circle>`
+    nodes += `<circle class="n" style="animation-delay:${p.col * 22 + jitter(k)}ms,${SKY}s" cx="${p.x}" cy="${p.y}" r="${[1.5, 2.5, 3.5, 4.5, 5.5][lv]}" fill="${c.levels[lv]}"><title>${esc(fmt(days[k].date, { year: 'numeric' }))}: ${n} contribution${n === 1 ? '' : 's'}</title></circle>`
   })
-  const pts = (a, b) => { const r = []; for (let j = a; j <= b; j++) { const p = pos(j); r.push(`${p.x},${p.y}`) } return r }
-  let line = ''
-  const head = pos(end)
-  const after = streak ? (cs * 40 + (ce - cs + 1) * 240) / 1000 : 2.2
-  if (best > 1 && bestEnd !== end) line += `<polyline points="${pts(bestEnd - best + 1, bestEnd).join(' ')}" fill="none" stroke="${c.muted}" stroke-width="1.2" stroke-dasharray="2 3" stroke-linejoin="round" opacity=".8"/>`
-  if (streak > 1) {
-    const sp = pts(sStart, end)
-    line += `<polyline class="snake" pathLength="100" style="animation-delay:${cs * 40}ms;animation-duration:${(ce - cs + 1) * 240}ms" points="${sp.join(' ')}" fill="none" stroke="${c.blue}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` +
-      `<circle class="spark" style="animation-delay:${after}s" r="3" fill="${c.spark}"><animateMotion dur="5s" begin="${after}s" repeatCount="indefinite" path="M${sp.join(' L')}"/></circle>`
+  // constellation: the brightest day of each streak week becomes a star, joined in order
+  const starsOf = (a, b) => {
+    const byCol = new Map()
+    for (let j = a; j <= b; j++) { const col = pos(j).col; const cur = byCol.get(col); if (cur === undefined || counts[j] >= counts[cur]) byCol.set(col, j) }
+    const list = [...byCol.values()]
+    if (list.at(-1) !== b) list.push(b)
+    return list
   }
-  line += `<circle class="head" style="animation-delay:${after}s" cx="${head.x}" cy="${head.y}" r="7.5" fill="none" stroke="${c.blue}" stroke-width="2.5"/><circle cx="${head.x}" cy="${head.y}" r="3.5" fill="${c.strong}"/>`
+  let line = '', stars = ''
+  const head = pos(end)
+  if (best > 1 && bestEnd !== end) {
+    const bs = starsOf(bestEnd - best + 1, bestEnd).map(pos)
+    line += `<polyline points="${bs.map((p) => p.x + ',' + p.y).join(' ')}" fill="none" stroke="${c.muted}" stroke-width="1" stroke-dasharray="2 3" stroke-linejoin="round" opacity=".7"/>`
+  }
+  let after = SKY
+  if (streak > 1) {
+    const st = starsOf(sStart, end).map(pos)
+    st.forEach((p, i) => {
+      const t = SKY + i * SEG
+      if (i > 0) {
+        const o = st[i - 1]
+        line += `<line class="seg" pathLength="1" style="animation-delay:${(t - SEG).toFixed(2)}s" x1="${o.x}" y1="${o.y}" x2="${p.x}" y2="${p.y}" stroke="${c.spark}" stroke-width="1.6" stroke-linecap="round" opacity=".9"/>`
+      }
+      const tw = (2.4 + (i % 4) * 0.7).toFixed(1)
+      stars += `<circle class="glow" style="animation-delay:${t.toFixed(2)}s,${(t + 0.9).toFixed(2)}s;animation-duration:.9s,${tw}s" cx="${p.x}" cy="${p.y}" r="8" fill="${c.blue}" filter="url(#bl)"/>` +
+        `<circle class="star" style="animation-delay:${t.toFixed(2)}s" cx="${p.x}" cy="${p.y}" r="3.4" fill="${c.spark}"/>`
+    })
+    after = SKY + (st.length - 1) * SEG + 0.4
+    line += `<circle class="spark" style="animation-delay:${after.toFixed(2)}s" r="2.2" fill="${c.spark}" filter="url(#sg)"><animateMotion dur="${Math.max(4, st.length * 0.6).toFixed(1)}s" begin="${after.toFixed(2)}s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear" path="M${st.map((p) => p.x + ' ' + p.y).join(' L')}"/></circle>`
+  }
+  line += stars + `<circle class="head" style="animation-delay:${after.toFixed(2)}s" cx="${head.x}" cy="${head.y}" r="7.5" fill="none" stroke="${c.blue}" stroke-width="2"/>`
   // month labels
   let months = '', seen = new Set()
   days.forEach((d, k) => {
@@ -180,13 +202,16 @@ function activity(mode, days) {
     `<line x1="32" y1="178" x2="808" y2="178" stroke="${c.border}"/>` + months + nodes + line + legend +
     `<text class="m" x="420" y="358" font-size="11" fill="${c.muted}" text-anchor="middle">Updated ${esc(updated)} from GitHub's contribution calendar · private work counted, never shown</text>`
   const style = FONTS.sans + FONTS.mono +
-    `.n{transform-box:fill-box;transform-origin:center;animation:pop .45s cubic-bezier(.2,.9,.3,1.3) both}@keyframes pop{from{transform:scale(0);opacity:0}}` +
-    `.snake{stroke-dasharray:100;animation-name:draw;animation-timing-function:linear;animation-fill-mode:both}@keyframes draw{from{stroke-dashoffset:100}}` +
+    `.n{animation-name:sky,dim;animation-duration:1s,1.4s;animation-timing-function:ease-out,ease-in-out;animation-fill-mode:backwards,forwards}@keyframes sky{from{opacity:0}}@keyframes dim{to{opacity:.32}}` +
+    `.seg{stroke-dasharray:1;animation:draw ${SEG}s cubic-bezier(.45,0,.25,1) both}@keyframes draw{from{stroke-dashoffset:1}}` +
+    `.star{transform-box:fill-box;transform-origin:center;animation:bloom .9s cubic-bezier(.2,.8,.2,1) both}@keyframes bloom{0%{transform:scale(0);opacity:0}45%{transform:scale(1.9);opacity:1}100%{transform:scale(1)}}` +
+    `.glow{transform-box:fill-box;transform-origin:center;opacity:0;animation-name:flare,twinkle;animation-timing-function:ease-out,ease-in-out;animation-iteration-count:1,infinite;animation-fill-mode:forwards,none}` +
+    `@keyframes flare{0%{opacity:0;transform:scale(.2)}40%{opacity:.9;transform:scale(1.6)}100%{opacity:.45;transform:scale(1)}}@keyframes twinkle{0%,100%{opacity:.45;transform:scale(1)}50%{opacity:.15;transform:scale(.7)}}` +
     `.ring{stroke-dasharray:100;animation:draw 1.2s ease-out both;transform:rotate(-90deg);transform-box:fill-box;transform-origin:center}` +
     `.head{transform-box:fill-box;transform-origin:center;animation:pulse 1.8s ease-in-out infinite}@keyframes pulse{50%{transform:scale(1.5);opacity:.35}}` +
-    `.spark{animation:fadein .3s both}@keyframes fadein{from{opacity:0}}`
+    `.spark{animation:fadein .6s both}@keyframes fadein{from{opacity:0}}`
   const label = `${total} contributions in the last year. Current streak: ${streak} days. Longest streak: ${best} days.`
-  return svg(840, 372, label, '', style, body)
+  return svg(840, 372, label, `<filter id="bl" x="-2" y="-2" width="5" height="5"><feGaussianBlur stdDeviation="2.4"/></filter><filter id="sg" x="-2" y="-2" width="5" height="5"><feGaussianBlur stdDeviation="1.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`, style, body)
 }
 
 // ---------- project cards ----------
