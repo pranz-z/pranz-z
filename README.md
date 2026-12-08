@@ -17,9 +17,9 @@ I build business systems people run their day on (booking, POS, inventory, admin
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/activity-night.svg" />
-  <img src="assets/activity-day.svg" width="100%" alt="Profile summary with contributions, current and longest streak, redrawn every six hours from GitHub's contribution calendar." />
+  <img src="assets/activity-day.svg" width="100%" alt="Contributions over the last year as a grid of nodes, with the current streak traced through them, plus total contributions and current and longest streak, redrawn every six hours from GitHub's contribution calendar." />
 </picture>
 
 Most of my client and demo work lives in private repos; the [portfolio](https://frami-devplace.vercel.app) has case studies for each one. Open to AI-native software engineering roles.
 
-<sub>Cards are drawn by <a href="scripts/generate.mjs">scripts/generate.mjs</a> in Pabalu's Blueprint Glow look with Frami's amber notes, and redrawn every six hours. Fonts: Archivo and JetBrains Mono (SIL Open Font License).</sub>
+<sub>Cards are drawn by <a href="scripts/generate.mjs">scripts/generate.mjs</a> and redrawn every six hours; the Frami and Pabalu cards each wear their own project's theme. Fonts: Archivo, JetBrains Mono and Caveat (SIL Open Font License). Icons: Simple Icons (CC0).</sub>

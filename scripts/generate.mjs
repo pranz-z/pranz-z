@@ -1,5 +1,6 @@
-// Draws the profile cards as SVG in Pabalu's Blueprint Glow look, with Frami's amber notebook touches.
-// No dependencies. Run: GITHUB_TOKEN=... node scripts/generate.mjs
+// Draws the profile cards as SVG. Neutral GitHub greys everywhere, except the two project cards:
+// Frami in its notebook theme (Caveat), Pabalu in Blueprint Glow. No dependencies.
+// Run: GITHUB_TOKEN=... node scripts/generate.mjs
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -9,231 +10,226 @@ const out = join(root, 'assets')
 mkdirSync(out, { recursive: true })
 const LOGIN = process.env.PROFILE_LOGIN || 'pranz-z'
 
-// Blueprint tokens (Pabalu src/shared/blueprint.ts) + Blueprint Glow gradient (ADR-0031) + Frami amber.
-const T = {
-  night: { paper: '#0d2150', panel: '#132b63', grid: '#294274', ink: '#eef3ff', muted: '#a9b8dc', accent: '#cfe0ff',
-    border: '#465d89', amber: '#f2b84b', brand: ['#6f8fff', '#8fb4ff', '#7fd3f0', '#ffb08f'] },
-  day: { paper: '#f4f1e8', panel: '#fffdf8', grid: '#d6cdb6', ink: '#121c33', muted: '#4f5a74', accent: '#1d3fd1',
-    border: '#b9b6ac', amber: '#9a5800', brand: ['#1d3fd1', '#4f7bff', '#7fd3f0', '#ff9a7a'] },
+const N = {
+  night: { panel: '#161b22', border: '#30363d', tile: '#0d1117', strong: '#f0f6fc', ink: '#e6edf3', muted: '#9198a1', blue: '#4493f8',
+    green: '#3fb950', greenLine: '#238636', levels: ['#30363d', '#1f6feb', '#388bfd', '#79c0ff', '#cae8ff'], spark: '#cae8ff',
+    brand: ['#6f8fff', '#8fb4ff', '#7fd3f0', '#ffb08f'] },
+  day: { panel: '#f6f8fa', border: '#d1d9e0', tile: '#ffffff', strong: '#1f2328', ink: '#1f2328', muted: '#59636e', blue: '#0969da',
+    green: '#1a7f37', greenLine: '#8ddb9e', levels: ['#d1d9e0', '#54aeff', '#218bff', '#0969da', '#0a3069'], spark: '#0969da',
+    brand: ['#1d3fd1', '#4f7bff', '#7fd3f0', '#ff9a7a'] },
 }
 const FRAMI = { bg: '#1c1917', line: '#2b2521', ink: '#f3ebdd', muted: '#c9bba6', amber: '#f2b84b' }
+const BP = { paper: '#0d2150', grid: '#294274', ink: '#eef3ff', muted: '#a9b8dc', border: '#465d89', brand: N.night.brand }
 
 const font = (file) => readFileSync(join(out, 'fonts', file)).toString('base64')
 const FONTS = {
   sans: `@font-face{font-family:A;font-weight:100 900;src:url(data:font/woff2;base64,${font('archivo-latin-wght-normal.woff2')}) format('woff2')}`,
   italic: `@font-face{font-family:A;font-style:italic;font-weight:100 900;src:url(data:font/woff2;base64,${font('archivo-latin-wght-italic.woff2')}) format('woff2')}`,
   mono: `@font-face{font-family:M;src:url(data:font/woff2;base64,${font('jetbrains-mono-latin-400-normal.woff2')}) format('woff2')}`,
+  hand: `@font-face{font-family:C;font-weight:400 700;src:url(data:font/woff2;base64,${font('caveat-latin-wght.woff2')}) format('woff2')}`,
 }
+const ICONS = JSON.parse(readFileSync(join(root, 'scripts', 'icons.json'), 'utf8')) // Simple Icons paths (CC0)
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const brandDef = (c, id, x1, y1, x2, y2) =>
+const grad = (stops, id, x1, y1, x2, y2) =>
   `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">` +
-  c.brand.map((s, i) => `<stop offset="${[0, 0.4, 0.72, 1][i]}" stop-color="${s}"/>`).join('') + '</linearGradient>'
-const dots = (id, color, gap = 16) =>
-  `<pattern id="${id}" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.1" fill="${color}"/></pattern>`
+  stops.map((s, i) => `<stop offset="${[0, 0.4, 0.72, 1][i]}" stop-color="${s}"/>`).join('') + '</linearGradient>'
 const svg = (w, h, label, defs, style, body) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}">` +
   `<title>${esc(label)}</title><defs>${defs}</defs><style>${style}` +
-  `.s{font-family:A,'Segoe UI',system-ui,sans-serif}.m{font-family:M,Consolas,ui-monospace,monospace}` +
-  `@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>${body}</svg>`
+  `.s{font-family:A,'Segoe UI',system-ui,sans-serif}.m{font-family:M,Consolas,ui-monospace,monospace}.h{font-family:C,'Segoe Print',cursive}` +
+  `@media (prefers-reduced-motion:reduce){*{animation:none!important}.spark{display:none}}</style>${body}</svg>`
 const write = (name, s) => { writeFileSync(join(out, name), s); console.log('wrote', name, Math.round(s.length / 1024) + ' KB') }
+const LOGO = (id) => `<path d="M196 300L356 176L372 372Z" fill="none" stroke="url(#${id})" stroke-width="26" stroke-linejoin="round"/><circle cx="196" cy="300" r="108" fill="url(#${id})"/><circle cx="356" cy="176" r="66" fill="url(#${id})"/><circle cx="372" cy="372" r="42" fill="url(#${id})"/>`
+const pill = (x, y, t, color, line, cw = 6.6) => {
+  const tw = t.length * cw, w = tw + 20
+  return { w, s: `<rect x="${x}" y="${y}" width="${w}" height="24" rx="12" fill="none" stroke="${line}"/><text class="m" x="${x + 10}" y="${y + 16}" font-size="11" fill="${color}" textLength="${tw}" lengthAdjust="spacingAndGlyphs">${esc(t)}</text>` }
+}
 
 // ---------- header ----------
 function header(mode) {
-  const c = T[mode]
-  const stars = [
-    { id: 'pabalu', x: 625, y: 178, r: 20, label: 'pabalu', lx: -12, ly: 44 },
-    { id: 'frami', x: 752, y: 104, r: 14, label: 'frami-devplace', lx: -30, ly: 34 },
-    { id: 'mcp', x: 772, y: 246, r: 9, label: 'mcp', lx: 18, ly: 4 },
-    { id: 'rag', x: 548, y: 92, r: 6, label: 'rag', lx: -16, ly: -14 },
-    { id: 'llm', x: 528, y: 262, r: 5, label: 'local llms', lx: -10, ly: 24 },
-    { id: 'pos', x: 688, y: 286, r: 4, label: 'pos · booking', lx: 10, ly: 22 },
-  ]
-  const at = Object.fromEntries(stars.map((s) => [s.id, s]))
-  const edges = [['pabalu', 'frami'], ['frami', 'mcp'], ['mcp', 'pabalu'], ['pabalu', 'rag'], ['pabalu', 'llm'], ['mcp', 'pos'], ['rag', 'frami']]
-  const edgeSvg = edges.map(([a, b], i) => {
-    const p = at[a], q = at[b], len = Math.hypot(q.x - p.x, q.y - p.y)
-    const main = i < 3
-    return `<line class="e" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="url(#g)" stroke-width="${main ? 3 : 1.5}" stroke-linecap="round" opacity="${main ? 1 : 0.55}" style="stroke-dasharray:${len};--l:${len};animation-delay:${0.25 + i * 0.12}s"/>`
-  }).join('')
-  const starSvg = stars.map((s, i) =>
-    `<circle class="st" cx="${s.x}" cy="${s.y}" r="${s.r}" fill="url(#g)" style="animation-delay:${0.1 + i * 0.1}s"/>` +
-    `<text class="m lb" x="${s.x + s.lx}" y="${s.y + s.ly}" font-size="12" fill="${c.muted}" text-anchor="${s.lx < 0 ? 'end' : 'start'}" style="animation-delay:${0.6 + i * 0.1}s">${esc(s.label)}</text>`).join('')
-  const style = FONTS.sans + FONTS.italic + FONTS.mono +
-    `.st{transform-box:fill-box;transform-origin:center;animation:pop .6s cubic-bezier(.2,.9,.3,1.2) both}` +
-    `.e{animation:draw .9s ease-out both}.lb,.fade{animation:fade .6s ease-out both}` +
-    `.hand{stroke-dasharray:var(--l);animation:draw 1s ease-in-out 1.3s both}` +
-    `@keyframes pop{from{transform:scale(0);opacity:0}}@keyframes draw{from{stroke-dashoffset:var(--l)}}@keyframes fade{from{opacity:0;transform:translateY(4px)}}`
+  const c = N[mode]
+  let chips = '', x = 40
+  for (const [t, col, line] of [['Pampanga, PH', c.muted, c.border], ['CS · Magna Cum Laude', c.muted, c.border], ['open to roles', c.green, c.greenLine]]) {
+    const p = pill(x, 258, t, col, line); chips += p.s; x += p.w + 8
+  }
+  const nowCard = (y, mark, title, url) =>
+    `<rect x="530" y="${y}" width="270" height="62" rx="12" fill="${c.tile}" stroke="${c.border}"/>${mark}` +
+    `<text class="s" x="588" y="${y + 27}" font-size="15" font-weight="650" fill="${c.strong}">${esc(title)}</text>` +
+    `<text class="m" x="588" y="${y + 46}" font-size="11" fill="${c.muted}">${esc(url)}</text>`
   const body =
-    `<rect width="840" height="320" rx="16" fill="${c.paper}"/><rect width="840" height="320" rx="16" fill="url(#d)"/>` +
-    `<text class="m fade" x="40" y="54" font-size="12" fill="${c.muted}">pranz-z / Profile / System</text>` +
-    `<text class="s fade" x="40" y="112" font-size="46" font-weight="750" fill="${c.ink}" letter-spacing="-1">Franz Michael</text>` +
-    `<text class="s fade" x="40" y="162" font-size="46" font-weight="750" fill="${c.ink}" letter-spacing="-1">Cayanan</text>` +
-    `<text class="m fade" x="40" y="198" font-size="15" fill="${c.accent}">AI-native software engineer</text>` +
-    `<text class="s fade" x="40" y="250" font-size="23" font-style="italic" font-weight="560" fill="${c.amber}" textLength="318" lengthAdjust="spacingAndGlyphs" style="animation-delay:.9s">I build software that thinks.</text>` +
-    // Frami touches: hand-drawn underline, margin arrow into the constellation, circle around frami.
-    `<path class="hand" d="M282 259c14-3 30-4 46-2 10 1 21 0 30-3" fill="none" stroke="${c.amber}" stroke-width="2.5" stroke-linecap="round" style="--l:90"/>` +
-    `<path class="hand" d="M372 244c40-22 90-44 160-58m-14-9 16 8-12 13" fill="none" stroke="${c.amber}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".9" style="--l:230;animation-delay:1.7s"/>` +
-    `<path class="hand" d="M731 82c16-9 38-6 45 8 8 15-6 33-25 35-20 2-33-11-28-27 3-9 11-14 20-15" fill="none" stroke="${c.amber}" stroke-width="2" stroke-linecap="round" style="--l:200;animation-delay:2s"/>` +
-    `<text class="m fade" x="40" y="290" font-size="12" fill="${c.muted}">Pampanga, Philippines · CS, Magna Cum Laude</text>` +
-    edgeSvg + starSvg +
-    `<rect x="16" y="316" width="808" height="2" rx="1" fill="url(#g)"/>`
-  return svg(840, 320, 'Franz Michael Cayanan, AI-native software engineer. I build software that thinks.',
-    brandDef(c, 'g', 500, 80, 800, 320) + dots('d', c.grid), style, body)
+    `<rect x=".5" y=".5" width="839" height="299" rx="16" fill="${c.panel}" stroke="${c.border}"/>` +
+    `<text class="m" x="40" y="52" font-size="12" fill="${c.muted}">hello, I'm</text>` +
+    `<text class="s" x="38" y="106" font-size="48" font-weight="750" letter-spacing="-1.2" fill="${c.strong}">Franz Michael</text>` +
+    `<text class="s" x="38" y="155" font-size="48" font-weight="750" letter-spacing="-1.2" fill="${c.strong}">Cayanan</text>` +
+    `<text class="m" x="40" y="186" font-size="15" fill="${c.ink}">AI-native software engineer</text>` +
+    `<text class="s" x="40" y="220" font-size="18" fill="${c.muted}">I build software that thinks: business systems</text>` +
+    `<text class="s" x="40" y="244" font-size="18" fill="${c.muted}">and the AI features around them.</text>` + chips +
+    `<text class="m" x="530" y="94" font-size="11" letter-spacing=".5" fill="${c.muted}">NOW</text>` +
+    nowCard(106, `<g transform="translate(546 123) scale(.0547)">${LOGO('hl')}</g>`, 'Building Pabalu', 'pabalu.vercel.app') +
+    nowCard(180, `<rect x="546" y="197" width="28" height="28" rx="8" fill="${FRAMI.bg}" stroke="#3a322b"/><text class="h" x="560" y="218" font-size="22" font-weight="700" fill="${FRAMI.amber}" text-anchor="middle">F</text>`, 'Portfolio: Frami', 'frami-devplace.vercel.app')
+  return svg(840, 300, "Franz Michael Cayanan, AI-native software engineer. I build software that thinks: business systems and the AI features around them. Now building Pabalu; portfolio: Frami DevPlace.",
+    grad(c.brand, 'hl', 96, 80, 432, 448), FONTS.sans + FONTS.mono + FONTS.hand, body)
 }
 
-// ---------- tools ----------
+// ---------- tools (icon tiles) ----------
+const TOOL_ROWS = [
+  ['languages', ['TypeScript', 'JavaScript', 'Python', 'Dart', 'C#', 'PHP', 'SQL']],
+  ['frameworks', ['Next.js', 'React', 'Node.js', 'Tailwind', 'Flutter', 'Laravel', 'ASP.NET Core']],
+  ['data', ['PostgreSQL', 'Supabase', 'Prisma', 'Drizzle', 'MySQL', 'SQL Server']],
+  ['ai', ['Anthropic', 'OpenAI', 'Gemini', 'Ollama', 'MCP', 'RAG', 'PyTorch', 'Hugging Face']],
+  ['ship', ['Git', 'GitHub Actions', 'Vercel', 'Docker']],
+]
+const SHORT = { 'C#': 'C#', SQL: 'SQL', 'SQL Server': 'MSSQL', OpenAI: 'OAI', RAG: 'RAG' }
 function tools(mode) {
-  const c = T[mode]
-  const rows = [
-    ['languages', ['TypeScript', 'JavaScript', 'Python', 'Dart', 'C#', 'PHP', 'SQL']],
-    ['frameworks', ['Next.js', 'React', 'Node.js', 'Tailwind', 'Flutter', 'Laravel', 'ASP.NET Core']],
-    ['data', ['PostgreSQL', 'Supabase', 'Prisma', 'Drizzle', 'MySQL', 'SQL Server']],
-    ['ai', ['Anthropic', 'OpenAI', 'Gemini', 'Ollama', 'MCP', 'RAG', 'PyTorch', 'Hugging Face']],
-    ['ship', ['Git', 'GitHub Actions', 'Vercel', 'Docker']],
-  ]
-  let body = `<rect width="840" height="224" rx="16" fill="${c.panel}" stroke="${c.border}"/>`
-  rows.forEach(([label, items], r) => {
-    const y = 34 + r * 38
-    body += `<circle cx="34" cy="${y}" r="4" fill="url(#g)"/><text class="m" x="48" y="${y + 4}" font-size="12" fill="${c.muted}">${label}</text>`
-    let x = 150
-    body += `<line x1="128" y1="${y}" x2="${x - 6}" y2="${y}" stroke="${c.border}" stroke-dasharray="2 3"/>`
-    items.forEach((t, i) => {
-      const tw = t.length * 7.2, w = tw + 24
-      body += `<g class="p" style="animation-delay:${(r * 0.08 + i * 0.04).toFixed(2)}s"><rect x="${x}" y="${y - 13}" width="${w}" height="26" rx="13" fill="${c.paper}" stroke="${c.border}"/>` +
-        `<text class="s" x="${x + 12}" y="${y + 4.5}" font-size="13" font-weight="500" fill="${c.ink}" textLength="${tw}" lengthAdjust="spacingAndGlyphs">${esc(t)}</text></g>`
-      x += w + 8
+  const c = N[mode]
+  const h = 44 + TOOL_ROWS.length * 40 + (TOOL_ROWS.length - 1) * 14
+  let body = `<rect x=".5" y=".5" width="839" height="${h - 1}" rx="16" fill="${c.panel}" stroke="${c.border}"/>`
+  TOOL_ROWS.forEach(([label, items], r) => {
+    const y = 22 + r * 54
+    body += `<text class="m" x="26" y="${y + 24}" font-size="12" fill="${c.muted}">${label}</text>`
+    items.forEach((name, i) => {
+      const x = 130 + i * 48, ic = ICONS[name]
+      body += `<g class="t" style="animation-delay:${(r * 0.06 + i * 0.03).toFixed(2)}s"><title>${esc(name)}</title><rect x="${x + 0.5}" y="${y + 0.5}" width="39" height="39" rx="10" fill="${c.tile}" stroke="${c.border}"/>` +
+        (ic ? `<path transform="translate(${x + 10} ${y + 10}) scale(.8333)" d="${ic.p}" fill="${c.ink}"/>`
+            : `<text class="m" x="${x + 20}" y="${y + 24}" font-size="${SHORT[name].length > 3 ? 9 : 12}" font-weight="600" fill="${c.ink}" text-anchor="middle">${esc(SHORT[name])}</text>`) + '</g>'
     })
   })
-  const style = FONTS.sans + FONTS.mono + `.p{animation:fade .5s ease-out both}@keyframes fade{from{opacity:0;transform:translateX(-6px)}}`
-  return svg(840, 224, 'Tools: ' + rows.map(([l, i]) => `${l}: ${i.join(', ')}`).join('. '), brandDef(c, 'g', 0, 0, 0, 224), style, body)
+  const style = FONTS.mono + `.t{animation:fade .5s ease-out both}@keyframes fade{from{opacity:0;transform:translateY(4px)}}`
+  return svg(840, h, 'Tools. ' + TOOL_ROWS.map(([l, i]) => `${l}: ${i.join(', ')}`).join('. '), '', style, body)
 }
 
 // ---------- activity ----------
 async function calendar() {
   const token = process.env.GITHUB_TOKEN
   if (!token) throw new Error('GITHUB_TOKEN is not set')
-  const q = `query($l:String!){user(login:$l){contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}}}`
+  const q = `query($l:String!){user(login:$l){contributionsCollection{contributionCalendar{weeks{contributionDays{date contributionCount}}}}}}`
   const res = await fetch('https://api.github.com/graphql', {
     method: 'POST', headers: { Authorization: `bearer ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'profile-cards' },
     body: JSON.stringify({ query: q, variables: { l: LOGIN } }),
   })
   const json = await res.json()
   if (!res.ok || json.errors) throw new Error('GitHub API error: ' + JSON.stringify(json.errors || json))
-  const cal = json.data.user.contributionsCollection.contributionCalendar
-  return { total: cal.totalContributions, days: cal.weeks.flatMap((w) => w.contributionDays) }
+  return json.data.user.contributionsCollection.contributionCalendar.weeks.flatMap((w) => w.contributionDays)
 }
+const fmt = (iso, opts = {}) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...opts })
 
-function streaks(days) {
-  let end = days.length - 1
-  if (days[end].contributionCount === 0) end-- // today not done yet: the streak is still alive
-  let cur = 0
-  for (let i = end; i >= 0 && days[i].contributionCount > 0; i--) cur++
-  let best = 0, run = 0, bestEnd = -1
-  days.forEach((d, i) => { run = d.contributionCount > 0 ? run + 1 : 0; if (run > best) { best = run; bestEnd = i } })
-  const busiest = days.reduce((a, d) => (d.contributionCount > a.contributionCount ? d : a), days[0])
-  return { cur, curStart: cur ? days[end - cur + 1].date : null, curEnd: end, best, busiest }
-}
-const fmt = (iso, year = false) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year ? { year: 'numeric' } : {}) })
-
-function activity(mode, data) {
-  const c = T[mode]
-  const { days, total } = data
-  const s = streaks(days)
-  // Last 26 full columns: keep the calendar's week alignment.
-  const startIdx = Math.max(0, days.length - (25 * 7 + (new Date(days.at(-1).date + 'T00:00:00Z').getUTCDay() + 1)))
-  const shown = days.slice(startIdx)
-  const counts = shown.map((d) => d.contributionCount).filter((n) => n > 0).sort((a, b) => a - b)
-  const qt = (p) => counts[Math.floor(p * (counts.length - 1))] || 1
-  const [q1, q2, q3] = [qt(0.25), qt(0.5), qt(0.75)]
-  const gx = 452, gy = 74, cell = 14
-  const pos = shown.map((d, i) => {
-    const offset = new Date(shown[0].date + 'T00:00:00Z').getUTCDay()
-    const k = i + offset
-    return { x: gx + Math.floor(k / 7) * cell + 7, y: gy + (k % 7) * cell + 7, d }
+function activity(mode, days) {
+  const c = N[mode]
+  const counts = days.map((d) => d.contributionCount)
+  let end = counts.length - 1
+  if (counts[end] === 0 && counts[end - 1] > 0) end-- // today not done yet: the streak is still alive
+  let streak = 0
+  for (let i = end; i >= 0 && counts[i] > 0; i--) streak++
+  let best = 0, run = 0, bestEnd = 0
+  counts.forEach((n, k) => { run = n > 0 ? run + 1 : 0; if (run > best) { best = run; bestEnd = k } })
+  const total = counts.reduce((a, n) => a + n, 0)
+  const offset = new Date(days[0].date + 'T00:00:00Z').getUTCDay()
+  const GX = 49, GY = 212
+  const pos = (k) => ({ x: GX + Math.floor((k + offset) / 7) * 14 + 7, y: GY + ((k + offset) % 7) * 14 + 7, col: Math.floor((k + offset) / 7) })
+  const nz = counts.filter((n) => n > 0).sort((a, b) => a - b)
+  const q = (p) => nz[Math.floor(p * (nz.length - 1))] || 1
+  const sStart = end - streak + 1
+  const cs = streak ? pos(sStart).col : 99, ce = pos(end).col
+  const colDelay = (col) => (col < cs ? col * 40 : cs * 40 + (col - cs) * 240)
+  let nodes = ''
+  counts.forEach((n, k) => {
+    const p = pos(k), lv = n === 0 ? 0 : n <= q(0.25) ? 1 : n <= q(0.5) ? 2 : n <= q(0.75) ? 3 : 4
+    nodes += `<circle class="n" style="animation-delay:${colDelay(p.col)}ms" cx="${p.x}" cy="${p.y}" r="${[1.5, 2.5, 3.5, 4.5, 5.5][lv]}" fill="${c.levels[lv]}"><title>${esc(fmt(days[k].date, { year: 'numeric' }))}: ${n} contribution${n === 1 ? '' : 's'}</title></circle>`
   })
-  let stars = ''
-  pos.forEach(({ x, y, d }) => {
-    const n = d.contributionCount
-    if (!n) { stars += `<circle cx="${x}" cy="${y}" r="1.4" fill="${c.grid}"/>`; return }
-    const r = n <= q1 ? 2.4 : n <= q2 ? 3.3 : n <= q3 ? 4.2 : 5.2
-    stars += `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#g)"><title>${esc(fmt(d.date, true))}: ${n} contribution${n > 1 ? 's' : ''}</title></circle>`
-  })
-  // The current streak drawn as one path through its days ("the path so far").
-  const endShown = s.curEnd - startIdx
-  const pathPts = s.cur ? pos.slice(Math.max(0, endShown - s.cur + 1), endShown + 1) : []
-  let path = '', ring = ''
-  if (pathPts.length > 1) {
-    const dstr = pathPts.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join('')
-    let len = 0; for (let i = 1; i < pathPts.length; i++) len += Math.hypot(pathPts[i].x - pathPts[i - 1].x, pathPts[i].y - pathPts[i - 1].y)
-    path = `<path class="pt" d="${dstr}" fill="none" stroke="url(#g)" stroke-width="1.6" stroke-linejoin="round" opacity=".85" style="stroke-dasharray:${len.toFixed(0)};--l:${len.toFixed(0)}"/>`
+  const pts = (a, b) => { const r = []; for (let j = a; j <= b; j++) { const p = pos(j); r.push(`${p.x},${p.y}`) } return r }
+  let line = ''
+  const head = pos(end)
+  const after = streak ? (cs * 40 + (ce - cs + 1) * 240) / 1000 : 2.2
+  if (best > 1 && bestEnd !== end) line += `<polyline points="${pts(bestEnd - best + 1, bestEnd).join(' ')}" fill="none" stroke="${c.muted}" stroke-width="1.2" stroke-dasharray="2 3" stroke-linejoin="round" opacity=".8"/>`
+  if (streak > 1) {
+    const sp = pts(sStart, end)
+    line += `<polyline class="snake" pathLength="100" style="animation-delay:${cs * 40}ms;animation-duration:${(ce - cs + 1) * 240}ms" points="${sp.join(' ')}" fill="none" stroke="${c.blue}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` +
+      `<circle class="spark" style="animation-delay:${after}s" r="3" fill="${c.spark}"><animateMotion dur="5s" begin="${after}s" repeatCount="indefinite" path="M${sp.join(' L')}"/></circle>`
   }
-  const last = pathPts.at(-1) || pos.at(-1)
-  ring = `<circle cx="${last.x}" cy="${last.y}" r="8.5" fill="none" stroke="url(#g)" stroke-width="3"/>`
-  const bullet = (y, html) => `<circle cx="38" cy="${y - 5}" r="2.5" fill="${c.muted}"/><text class="s" x="50" y="${y}" font-size="15" fill="${c.ink}">${html}</text>`
-  const b = (t) => `<tspan font-weight="700">${esc(t)}</tspan>`
-  const updated = days.at(-1).date
+  line += `<circle class="head" style="animation-delay:${after}s" cx="${head.x}" cy="${head.y}" r="7.5" fill="none" stroke="${c.blue}" stroke-width="2.5"/><circle cx="${head.x}" cy="${head.y}" r="3.5" fill="${c.strong}"/>`
+  // month labels
+  let months = '', seen = new Set()
+  days.forEach((d, k) => {
+    const dt = new Date(d.date + 'T00:00:00Z')
+    if ((k + offset) % 7 === 0 && dt.getUTCDate() <= 7) {
+      const key = dt.getUTCFullYear() + '-' + dt.getUTCMonth()
+      if (!seen.has(key)) { seen.add(key); months += `<text class="m" x="${GX + pos(k).col * 14}" y="204" font-size="10" fill="${c.muted}">${fmt(d.date, { day: undefined })}</text>` }
+    }
+  })
+  const col = (cx, num, label, range, color = c.ink) =>
+    `<text class="s" x="${cx}" y="98" font-size="38" font-weight="750" letter-spacing="-1" fill="${c.strong}" text-anchor="middle">${esc(num)}</text>` +
+    `<text class="s" x="${cx}" y="132" font-size="13" font-weight="600" fill="${color}" text-anchor="middle">${esc(label)}</text>` +
+    `<text class="m" x="${cx}" y="152" font-size="11" fill="${c.muted}" text-anchor="middle">${esc(range)}</text>`
+  const range = (a, b) => (a === b ? fmt(days[a].date) : `${fmt(days[a].date)} – ${fmt(days[b].date)}`)
+  let legend = `<text class="m" x="${GX}" y="333" font-size="10" fill="${c.muted}">less</text>`
+  c.levels.forEach((f, i) => { legend += `<circle cx="${GX + 40 + i * 16}" cy="330" r="${[1.5, 2.5, 3.5, 4.5, 5.5][i]}" fill="${f}"/>` })
+  legend += `<text class="m" x="${GX + 126}" y="333" font-size="10" fill="${c.muted}">more</text>` +
+    `<line x1="${GX + 742 - 180}" y1="330" x2="${GX + 742 - 166}" y2="330" stroke="${c.blue}" stroke-width="2"/><text class="m" x="${GX + 742 - 160}" y="333" font-size="10" fill="${c.muted}">current streak</text>` +
+    `<circle cx="${GX + 742 - 50}" cy="330" r="4.5" fill="none" stroke="${c.blue}" stroke-width="2"/><text class="m" x="${GX + 742 - 40}" y="333" font-size="10" fill="${c.muted}">today</text>`
+  const updated = fmt(days.at(-1).date, { year: 'numeric' })
   const body =
-    `<rect width="840" height="268" rx="16" fill="${c.panel}" stroke="${c.border}"/>` +
-    `<text class="m" x="32" y="40" font-size="12" fill="${c.muted}">Inspector</text>` +
-    `<text class="s" x="32" y="70" font-size="20" font-weight="700" fill="${c.ink}">Profile summary</text>` +
-    bullet(108, `${b(total.toLocaleString('en-US'))} contributions in the last year.`) +
-    bullet(140, s.cur ? `Current streak: ${b(s.cur + (s.cur === 1 ? ' day' : ' days'))}, since ${esc(fmt(s.curStart))}.` : 'No current streak. Today is a good day.') +
-    bullet(172, `Longest streak this year: ${b(s.best + ' days')}.`) +
-    bullet(204, `Busiest day: ${esc(fmt(s.busiest.date))}, ${b(String(s.busiest.contributionCount))} contributions.`) +
-    `<text class="m" x="452" y="40" font-size="12" fill="${c.muted}">The path so far · last 26 weeks</text>` +
-    `<rect x="436" y="56" width="384" height="134" rx="12" fill="${c.paper}"/><rect x="436" y="56" width="384" height="134" rx="12" fill="url(#d)" opacity=".6"/>` +
-    stars + path + ring +
-    `<circle cx="458" cy="210" r="3.3" fill="url(#g)"/><text class="m" x="468" y="214" font-size="11" fill="${c.muted}">a day with work</text>` +
-    `<line x1="588" y1="210" x2="606" y2="210" stroke="url(#g)" stroke-width="2"/><text class="m" x="612" y="214" font-size="11" fill="${c.muted}">current streak</text>` +
-    `<circle cx="728" cy="210" r="6" fill="none" stroke="url(#g)" stroke-width="2.5"/><text class="m" x="740" y="214" font-size="11" fill="${c.muted}">latest</text>` +
-    `<text class="m" x="32" y="248" font-size="11" fill="${c.muted}">Updated ${esc(fmt(updated, true))} from GitHub's contribution calendar. Private work is counted, never shown.</text>`
-  const style = FONTS.sans + FONTS.mono + `.pt{animation:draw 2.4s ease-in-out .3s both}@keyframes draw{from{stroke-dashoffset:var(--l)}}`
-  const label = `Profile summary: ${total} contributions in the last year; current streak ${s.cur} days; longest streak ${s.best} days.`
-  return svg(840, 268, label, brandDef(c, 'g', 436, 56, 820, 190) + dots('d', c.grid, 14), style, body)
+    `<rect x=".5" y=".5" width="839" height="371" rx="16" fill="${c.panel}" stroke="${c.border}"/>` +
+    col(161, total.toLocaleString('en-US'), 'Total contributions', `${fmt(days[0].date, { year: 'numeric' })} – Today`) +
+    `<line x1="290" y1="30" x2="290" y2="152" stroke="${c.border}"/><line x1="550" y1="30" x2="550" y2="152" stroke="${c.border}"/>` +
+    `<circle class="ring" cx="420" cy="66" r="44" fill="none" stroke="${c.blue}" stroke-width="4" pathLength="100"/>` +
+    `<rect x="408" y="12" width="24" height="24" fill="${c.panel}"/><path transform="translate(409 12)" d="M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-8z" fill="none" stroke="${c.blue}" stroke-width="1.8" stroke-linejoin="round"/>` +
+    `<text class="s" x="420" y="79" font-size="36" font-weight="750" letter-spacing="-1" fill="${c.strong}" text-anchor="middle">${streak}</text>` +
+    `<text class="s" x="420" y="132" font-size="13" font-weight="600" fill="${c.blue}" text-anchor="middle">Current streak</text>` +
+    `<text class="m" x="420" y="152" font-size="11" fill="${c.muted}" text-anchor="middle">${streak ? esc(range(sStart, end)) : 'starts with the next commit'}</text>` +
+    col(679, String(best), 'Longest streak', best ? range(bestEnd - best + 1, bestEnd) : '–') +
+    `<line x1="32" y1="178" x2="808" y2="178" stroke="${c.border}"/>` + months + nodes + line + legend +
+    `<text class="m" x="420" y="358" font-size="11" fill="${c.muted}" text-anchor="middle">Updated ${esc(updated)} from GitHub's contribution calendar · private work counted, never shown</text>`
+  const style = FONTS.sans + FONTS.mono +
+    `.n{transform-box:fill-box;transform-origin:center;animation:pop .45s cubic-bezier(.2,.9,.3,1.3) both}@keyframes pop{from{transform:scale(0);opacity:0}}` +
+    `.snake{stroke-dasharray:100;animation-name:draw;animation-timing-function:linear;animation-fill-mode:both}@keyframes draw{from{stroke-dashoffset:100}}` +
+    `.ring{stroke-dasharray:100;animation:draw 1.2s ease-out both;transform:rotate(-90deg);transform-box:fill-box;transform-origin:center}` +
+    `.head{transform-box:fill-box;transform-origin:center;animation:pulse 1.8s ease-in-out infinite}@keyframes pulse{50%{transform:scale(1.5);opacity:.35}}` +
+    `.spark{animation:fadein .3s both}@keyframes fadein{from{opacity:0}}`
+  const label = `${total} contributions in the last year. Current streak: ${streak} days. Longest streak: ${best} days.`
+  return svg(840, 372, label, '', style, body)
 }
 
 // ---------- project cards ----------
 function cardFrami() {
   const f = FRAMI
   let lines = ''
-  for (let y = 46; y < 220; y += 24) lines += `<line x1="0" y1="${y}" x2="410" y2="${y}" stroke="${f.line}"/>`
+  for (let y = 23; y < 236; y += 24) lines += `<line x1="0" y1="${y + 0.5}" x2="412" y2="${y + 0.5}" stroke="${f.line}"/>`
   const body =
-    `<rect width="410" height="220" rx="16" fill="${f.bg}"/><g clip-path="url(#c)">${lines}<line x1="30" y1="0" x2="30" y2="220" stroke="${f.amber}" opacity=".35"/></g>` +
-    `<text class="m" x="46" y="34" font-size="11" fill="${f.muted}">frami-devplace.vercel.app</text>` +
-    `<text class="s" x="46" y="82" font-size="28" font-weight="750" fill="${f.ink}" letter-spacing="-.5">Frami DevPlace</text>` +
-    `<path d="M46 92c40-4 90-5 150-3 20 1 40 0 54-2" fill="none" stroke="${f.amber}" stroke-width="3" stroke-linecap="round"/>` +
-    `<text class="s" x="46" y="124" font-size="14" fill="${f.ink}">My portfolio and developer workspace.</text>` +
-    `<text class="s" x="46" y="146" font-size="14" fill="${f.ink}">16 projects with case studies, plus a</text>` +
-    `<text class="s" x="46" y="168" font-size="14" fill="${f.ink}">project board that syncs with GitHub.</text>` +
-    `<text class="m" x="46" y="200" font-size="11" fill="${f.muted}">Next.js · Supabase · Vercel</text>` +
-    `<text class="s" x="364" y="200" font-size="15" font-style="italic" font-weight="600" fill="${f.amber}" text-anchor="end">open it</text>` +
-    `<path d="M370 195c8-1 15-1 22 0m-6-6 7 6-7 6" fill="none" stroke="${f.amber}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`
-  return svg(410, 220, 'Frami DevPlace: my portfolio and developer workspace. 16 projects with case studies, plus a project board that syncs with GitHub.',
-    `<clipPath id="c"><rect width="410" height="220" rx="16"/></clipPath>`, FONTS.sans + FONTS.italic + FONTS.mono, body)
+    `<rect width="412" height="236" rx="16" fill="${f.bg}"/><g clip-path="url(#c)">${lines}<line x1="30.5" y1="0" x2="30.5" y2="236" stroke="${f.amber}" opacity=".35"/></g>` +
+    `<text class="m" x="46" y="36" font-size="11" fill="${f.muted}">frami-devplace.vercel.app</text>` +
+    `<text class="h" x="46" y="88" font-size="46" font-weight="700" fill="${f.ink}">Frami DevPlace</text>` +
+    `<path d="M48 101c40-4 90-5 150-3 18 1 32 0 46-2" fill="none" stroke="${f.amber}" stroke-width="3" stroke-linecap="round"/>` +
+    `<text class="s" x="46" y="138" font-size="14" fill="${f.ink}">My portfolio and developer workspace.</text>` +
+    `<text class="s" x="46" y="160" font-size="14" fill="${f.ink}">16 projects with case studies, plus a</text>` +
+    `<text class="s" x="46" y="182" font-size="14" fill="${f.ink}">project board that syncs with GitHub.</text>` +
+    `<text class="m" x="46" y="216" font-size="11" fill="${f.muted}">Next.js · Supabase · Vercel</text>` +
+    `<text class="h" x="388" y="218" font-size="24" font-weight="600" fill="${f.amber}" text-anchor="end">open it →</text>`
+  return svg(412, 236, 'Frami DevPlace: my portfolio and developer workspace. 16 projects with case studies, plus a project board that syncs with GitHub.',
+    `<clipPath id="c"><rect width="412" height="236" rx="16"/></clipPath>`, FONTS.sans + FONTS.mono + FONTS.hand, body)
 }
 
 function cardPabalu() {
-  const c = T.night
-  const pill = (x, t) => { const tw = t.length * 6.8, w = tw + 20; return [`<rect x="${x}" y="186" width="${w}" height="22" rx="11" fill="none" stroke="${c.border}"/><text class="m" x="${x + 10}" y="201" font-size="11" fill="${c.muted}" textLength="${tw}" lengthAdjust="spacingAndGlyphs">${esc(t)}</text>`, x + w + 6] }
-  let chips = '', x = 32
-  for (const t of ['static analysis', 'MCP', 'no AI needed']) { const [s, nx] = pill(x, t); chips += s; x = nx }
+  let chips = '', x = 28
+  for (const t of ['static analysis', 'MCP', 'no AI needed']) { const p = pill(x, 194, t, BP.muted, BP.border); chips += p.s; x += p.w + 6 }
   const body =
-    `<rect width="410" height="220" rx="16" fill="${c.paper}"/><rect width="410" height="220" rx="16" fill="url(#d)"/>` +
-    `<g transform="translate(318 22) scale(.15)"><path d="M196 300L356 176L372 372Z" fill="none" stroke="url(#l)" stroke-width="24" stroke-linejoin="round"/><circle cx="196" cy="300" r="108" fill="url(#l)"/><circle cx="356" cy="176" r="66" fill="url(#l)"/><circle cx="372" cy="372" r="42" fill="url(#l)"/></g>` +
-    `<text class="m" x="32" y="34" font-size="11" fill="${c.muted}">pabalu.vercel.app</text>` +
-    `<text class="s" x="32" y="82" font-size="28" font-weight="750" fill="${c.ink}" letter-spacing="-.5">Pabalu</text>` +
-    `<text class="s" x="32" y="104" font-size="13" font-style="italic" fill="${c.muted}">Kapampangan for “let them know”.</text>` +
-    `<text class="s" x="32" y="134" font-size="14" fill="${c.ink}">Reads an AI-built app and draws its system,</text>` +
-    `<text class="s" x="32" y="156" font-size="14" fill="${c.ink}">data flow and database. Your coding agent</text>` +
-    `<text class="s" x="32" y="176" font-size="14" fill="${c.ink}">reads the changes you sketch, over MCP.</text>` +
-    chips + `<rect x="16" y="216" width="378" height="2" rx="1" fill="url(#g)"/>`
-  return svg(410, 220, 'Pabalu: reads an AI-built app and draws its system, data flow and database. Your coding agent reads the changes you sketch, over MCP.',
-    brandDef(c, 'g', 0, 0, 410, 0) + brandDef(c, 'l', 96, 80, 432, 448) + dots('d', c.grid), FONTS.sans + FONTS.italic + FONTS.mono, body)
+    `<rect width="412" height="236" rx="16" fill="${BP.paper}"/><rect width="412" height="236" rx="16" fill="url(#d)"/>` +
+    `<g transform="translate(326 18) scale(.125)">${LOGO('l')}</g>` +
+    `<text class="m" x="28" y="36" font-size="11" fill="${BP.muted}">pabalu.vercel.app</text>` +
+    `<text class="s" x="28" y="80" font-size="30" font-weight="750" letter-spacing="-.5" fill="${BP.ink}">Pabalu</text>` +
+    `<text class="s" x="28" y="102" font-size="13" font-style="italic" fill="${BP.muted}">Kapampangan for “let them know”.</text>` +
+    `<text class="s" x="28" y="134" font-size="14" fill="${BP.ink}">Reads an AI-built app and draws its system,</text>` +
+    `<text class="s" x="28" y="156" font-size="14" fill="${BP.ink}">data flow and database. Your coding agent</text>` +
+    `<text class="s" x="28" y="178" font-size="14" fill="${BP.ink}">reads the changes you sketch, over MCP.</text>` +
+    chips + `<rect x="16" y="231" width="380" height="2" rx="1" fill="url(#g)"/>`
+  return svg(412, 236, 'Pabalu: reads an AI-built app and draws its system, data flow and database. Your coding agent reads the changes you sketch, over MCP.',
+    grad(BP.brand, 'g', 0, 0, 412, 0) + grad(BP.brand, 'l', 96, 80, 432, 448) +
+    `<pattern id="d" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.1" fill="${BP.grid}"/></pattern>`,
+    FONTS.sans + FONTS.italic + FONTS.mono, body)
 }
 
 // ---------- run ----------
 for (const m of ['night', 'day']) { write(`header-${m}.svg`, header(m)); write(`tools-${m}.svg`, tools(m)) }
 write('card-frami.svg', cardFrami())
 write('card-pabalu.svg', cardPabalu())
-const data = await calendar()
-for (const m of ['night', 'day']) write(`activity-${m}.svg`, activity(m, data))
+const days = await calendar()
+for (const m of ['night', 'day']) write(`activity-${m}.svg`, activity(m, days))
